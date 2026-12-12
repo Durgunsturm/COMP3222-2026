@@ -17,16 +17,19 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from numba import njit
+from sklearn.preprocessing import OneHotEncoder
 
 # Data lives in <repo root>/data/lab1, this file is in <repo root>/code/lab1.
 DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "lab1"
 
 
 def euclidean_distance_python(x: np.ndarray, y: np.ndarray) -> float:
-    """Add a docstring."""
-    return 0
+    return np.linalg.norm(x - y)
 
-
+@njit(cache=True)
+def euclidean_distance_python_numba(x: np.ndarray, y: np.ndarray) -> float:
+    return np.linalg.norm(x - y)
 
 def time_distance(distance_function, n: int, random_state: int = 0) -> float:
     """Time a single call of ``distance_function`` on two random series of length n.
@@ -79,14 +82,17 @@ def part1_example(show: bool = True):
     # Time for increasing sizes of input.
     sizes = []
     t_py_list = []
-    for n in range(100_000, 1_000_001, 100_000):
+    t_numba_list = []
+    for n in range(100_000, 5_000_001, 100_000):
         sizes.append(n)
         t_py_list.append(time_distance(euclidean_distance_python, n))
-        print(f"n = {n:>9,}  python = {t_py_list[-1]:.6f}s")
+        t_numba_list.append(time_distance(euclidean_distance_python_numba, n))
+        print(f"n = {n:>9,}  python = {t_py_list[-1]:.6f}s  numba = {t_numba_list[-1]:.6f}s")
 
     # --- Plot: time vs n (log-log) ---
     plt.figure(figsize=(7.5, 5.0))
     plt.plot(sizes, t_py_list, marker="o", label="ED Python")
+    plt.plot(sizes, t_numba_list, marker="s", label="ED Numba")
     plt.xscale("log")
     plt.yscale("log")
     plt.xlabel("n (log scale)")
@@ -110,12 +116,24 @@ def one_hot_example():
         ``(X, rank, colour, y)``, the continuous features, the ordinal feature,
         the nominal feature and the class labels.
     """
+
+
+    #Load data
+
     path = DATA_DIR / "one_hot.csv"
     df = pd.read_csv(path, header=None, names=["x1", "x2", "x3", "rank", "colour", "y"])
+
     X = df[["x1", "x2", "x3"]].to_numpy(dtype=float)  # shape (n, 3)
     rank = df["rank"].to_numpy(dtype=int)  # shape (n,)
     colour = df["colour"].to_numpy(dtype=str)  # shape (n,)
     y = df["y"].to_numpy(dtype=int)  # shape (n,)
+
+    #Make data ordinal?
+
+    encoder = OneHotEncoder(sparse_output=False)
+    colour = encoder.fit_transform(colour.reshape(-1, 1))
+
+
     print(X.shape, rank.shape, colour.shape, y.shape)
     print(type(X), type(rank), type(colour), type(y))
     return X, rank, colour, y
@@ -143,4 +161,4 @@ def missing_example():
 if __name__ == "__main__":
     one_hot_example()
     missing_example()
-    part1_example()
+    #part1_example()
